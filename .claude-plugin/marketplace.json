@@ -1,0 +1,12 @@
+{
+  "name": "proven-lessons",
+  "description": "Proven Lessons: skill and memory proposals tested on the failure they came from.",
+  "owner": { "name": "OWNER_NAME" },
+  "plugins": [
+    {
+      "name": "proven-lessons",
+      "source": "./",
+      "description": "Turns your sessions into skill and memory proposals, tests each rule on its own failure, and tracks whether saved rules keep working."
+    }
+  ]
+}
