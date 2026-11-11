@@ -1,0 +1,96 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Proven Lessons demo</title>
+<style>
+:root{--bg:#0f1115;--panel:#161922;--fg:#d7dae0;--dim:#7d8590;--green:#3fb950;--red:#f85149;--amber:#d29922;--blue:#58a6ff;--violet:#bc8cff;--sel:#1f2633}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);width:960px;height:720px;overflow:hidden}
+body{font:26px/1.34 "SF Mono",Menlo,Monaco,monospace;color:var(--fg);padding:0}
+.win{position:absolute;inset:0;background:var(--panel);display:flex;flex-direction:column}
+.bar{height:40px;display:flex;align-items:center;gap:9px;padding:0 16px;background:#1c202a;border-bottom:1px solid #262b36;font-size:17px;color:var(--dim)}
+.dot{width:13px;height:13px;border-radius:50%}
+.bar .t{margin-left:12px}
+.bar .tag{margin-left:auto;font-size:15px;color:#5c6470;border:1px solid #2d3340;border-radius:5px;padding:1px 8px}
+.term{padding:20px 26px;white-space:pre;flex:1}
+.dim{color:var(--dim)}.g{color:var(--green)}.r{color:var(--red)}.a{color:var(--amber)}.b{color:var(--blue)}.v{color:var(--violet)}
+.bold{font-weight:700}
+.row{display:block}
+.cur{background:var(--sel);border-radius:4px}
+.caret{display:inline-block;width:13px;height:26px;background:var(--fg);vertical-align:-4px}
+.tbl{border-collapse:collapse;font-size:23px;margin-top:4px;white-space:normal}
+.tbl th{color:var(--dim);font-weight:400;text-align:left;padding:6px 14px 6px 0;border-bottom:1px solid #2d3340}
+.tbl td{padding:8px 14px 8px 0;border-bottom:1px solid #222733}
+.tbl td.n{text-align:right;padding-right:28px}
+.tbl th.n{text-align:right;padding-right:28px}
+.pill{border-radius:5px;padding:1px 8px;font-size:20px}
+.p-g{background:#12301b;color:var(--green)}.p-a{background:#33270e;color:var(--amber)}.p-r{background:#3a1717;color:#ff8f87}
+</style></head>
+<body><div class="win">
+<div class="bar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="t">claude ~/my-app</span><span class="tag">synthetic demo</span></div>
+<div class="term" id="t"></div>
+</div>
+<script>
+const s = +(new URLSearchParams(location.search).get('s') || 0);
+const caret = '<span class="caret"></span>';
+const typed = (txt, n) => txt.slice(0, n);
+// Scene 1: the decision question
+const items = [
+  {mark:'<span class="g">✓ catches its failure</span>', title:'No overlay may cover a control',
+   sub:['tested on: "the tooltip covers half of', '  the Save button" + a clean screenshot', 'passed after 1 automatic rewrite']},
+  {mark:'<span class="g">✓ catches its failure</span>', title:'Strengthen "Run the tests before done"',
+   sub:['saved 2026-01-01, but the failure came back']},
+  {mark:'<span class="r">✗ misses its failure</span>', title:'Commit messages must start with a verb', sub:[]},
+  {mark:'<span class="dim">— no failure to test</span>', title:'Quote the command\'s summary line', sub:[]},
+];
+function question(shown, checked, cursor){
+  let o = '<span class="b">⏺</span> <span class="bold">Skill harvest from this chat</span>\n' +
+          '  <span class="dim">Which ones should I save? (nothing saved yet)</span>\n\n';
+  items.slice(0, shown).forEach((it, i) => {
+    const box = checked[i] ? '<span class="g">[x]</span>' : '<span class="dim">[ ]</span>';
+    const c = i === cursor ? ' cur' : '';
+    o += `<span class="row${c}"> ${box} ${it.mark}\n     ${it.title}` + it.sub.map(x => `\n     <span class="dim">${x}</span>`).join('') + '</span>';
+  });
+  return o;
+}
+const P1 = '> refactor the toolbar, then run the tests';
+const P2 = '> /proven-lessons:harvest report';
+const rows = [
+  ['release-checklist','skill','14','23','<span class="pill p-a">needs strengthening</span>'],
+  ['ui-review','skill','6','24','<span class="pill p-g">useful</span>'],
+  ['report-style','rule','3','24','<span class="pill p-g">useful</span>'],
+  ['legacy-deploy','skill','0','—','<span class="pill p-r">retire candidate</span>'],
+];
+function report(n){
+  let o = '<span class="dim">' + P2 + '</span>\n\n<span class="b">⏺</span> <span class="bold">Effectiveness report</span> <span class="dim">· 30 days later</span>\n';
+  let t = '<table class="tbl"><tr><th>Skill / rule</th><th></th><th class="n">Used</th><th class="n">Clean runs</th><th>Status</th></tr>';
+  rows.slice(0, n).forEach(r => t += `<tr><td>${r[0]}</td><td class="dim">${r[1]}</td><td class="n">${r[2]}</td><td class="n">${r[3]}</td><td>${r[4]}</td></tr>`);
+  t += '</table>';
+  let foot = n >= rows.length ? '<span class="dim">Clean runs = harvests since the save with no\nrecurrence of the failure it was written for.</span>' : '';
+  return o + t + '<div>' + foot + '</div>';
+}
+const steps = [];
+// typing the user's next prompt (the harvest question appears at the next message)
+for (let k = 0; k <= P1.length; k += 6) steps.push(() => '<span class="dim">' + typed(P1, k) + '</span>' + caret);
+steps.push(() => '<span class="dim">' + P1 + '</span>\n\n' + question(0, [], -1));
+for (let k = 1; k <= 4; k++) steps.push(() => '<span class="dim">' + P1 + '</span>\n\n' + question(k, [1,1,0,0], -1));
+steps.push(() => '<span class="dim">' + P1 + '</span>\n\n' + question(4, [1,1,0,0], 0));
+steps.push(() => '<span class="dim">' + P1 + '</span>\n\n' + question(4, [1,1,0,0], 1));
+steps.push(() => '<span class="dim">' + P1 + '</span>\n\n' + question(4, [1,1,0,0], 2));
+steps.push(() => '<span class="dim">' + P1 + '</span>\n\n' + question(4, [1,1,0,0], 3));
+steps.push(() => '<span class="dim">' + P1 + '</span>\n\n<span class="b">⏺</span> <span class="bold">Saved 2</span> <span class="dim">· skipped 2 · ledger updated</span>\n\n' +
+  '  <span class="g">✓</span> ui-review       <span class="dim">+ No overlay may cover a control</span>\n' +
+  '  <span class="g">✓</span> release-checklist <span class="dim">strengthened</span>\n\n' +
+  '<span class="dim">  Each saved rule now has a signature. Later\n  harvests check new failures against it.</span>');
+// report
+for (let k = 0; k <= P2.length; k += 6) steps.push(() => '<span class="dim">' + typed(P2, k) + '</span>' + caret);
+for (let n = 0; n <= rows.length; n++) steps.push(() => report(n));
+const all = new URLSearchParams(location.search).get('all');
+if (all) {                       // ?all=A-B: frames A..B stacked vertically, one 960x720 tile each (one screenshot, cropped later)
+  const [a0, b0] = all.split('-').map(Number), win = document.querySelector('.win');
+  document.documentElement.style.height = document.body.style.height = ((b0 - a0 + 1) * 720) + 'px';
+  for (let k = a0; k <= b0; k++) {
+    const w = k === a0 ? win : document.body.appendChild(win.cloneNode(true));
+    w.style.top = ((k - a0) * 720) + 'px'; w.style.height = '720px'; w.style.bottom = 'auto';
+    w.querySelector('.term').innerHTML = steps[Math.min(k, steps.length - 1)]();
+  }
+} else { document.getElementById('t').innerHTML = steps[Math.min(s, steps.length - 1)](); }
+</script></body></html>
