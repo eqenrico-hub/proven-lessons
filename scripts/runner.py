@@ -279,6 +279,7 @@ def ask_claude(content, what="harvest", sid=""):
     blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
     msg = json.dumps({"type": "user", "message": {"role": "user", "content": blocks}}) + "\n"
     env = dict(os.environ); env[C.CHILD_ENV] = "1"
+    env.pop(C.ENTRY_ENV, None)          # inherited "cli" from the hook would hide that this is a headless call: let -p mark it sdk-cli
     model, explicit = _model_for(sid), bool(C.config().get("model"))
     attempts = [(True, model), (False, model)] + ([(True, ""), (False, "")] if model and not explicit else [])
     r = None
@@ -419,6 +420,8 @@ def process(item, ask=None):
     cfg = C.config(); fw = failwords(cfg)
     sid, tp, run_at = item["session_id"], item["transcript"], time.time()
     st = C.load(C.STATE / f"{sid}.json", {}) or {}
+    if C.is_app_call(tp):                                      # an app's automated claude -p call: its prompt is the app's, not yours
+        C.save(C.STATE / f"{sid}.json", {**st, "skipped": "app_call", "updated": time.time()}); return "skipped: app call (no model call)"
     text, total = excerpt(tp, st.get("offset", 0), fw)
     fails, fail_offs = failures(tp, st, fw)
     if not item.get("force") and len(text) < int(cfg["min_new_chars"]) and len(fails) < 500:

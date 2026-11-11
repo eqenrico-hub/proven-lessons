@@ -97,6 +97,7 @@ def main():
     data = json.loads(sys.stdin.read() or "{}")
     sid, event = data.get("session_id"), data.get("hook_event_name") or "UserPromptSubmit"
     if not sid: return
+    if C.is_app_session(data.get("transcript_path")): return   # never inject the question into an app's `claude -p` prompt
     cfg = C.config()
     if event == "SessionStart":
         st = C.load(C.STATE / f"{sid}.json", {}) or {}

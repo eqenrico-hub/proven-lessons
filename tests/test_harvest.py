@@ -16,7 +16,7 @@ for name in ("session-harvest", "release-checklist", "ui-review", "old-unused"):
     (SBX / "claude" / "skills" / name).mkdir(parents=True)
     (SBX / "claude" / "skills" / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: test skill {name}\n---\nbody\n")
 sys.path.insert(0, str(SCRIPTS)); sys.path.insert(0, str(HERE))
-import common as C, runner, verify as V, ledger as L, report as R, check
+import common as C, runner, verify as V, ledger as L, report as R, check, enqueue
 import fixture_session as F
 
 HAVE_FFMPEG = shutil.which("ffmpeg") is not None
@@ -369,7 +369,7 @@ class Hooks(unittest.TestCase):
     def setUp(self): fresh()
 
     def run_hook(self, name, stdin, **env):
-        e = dict(os.environ); e.pop(C.CHILD_ENV, None); e.update(env)
+        e = dict(os.environ); e.pop(C.CHILD_ENV, None); e.pop(C.ENTRY_ENV, None); e.update(env)
         return subprocess.run([sys.executable, str(SCRIPTS / name)], input=stdin, capture_output=True, text=True, env=e, timeout=30)
 
     def test_hooks_exit_zero_on_garbage(self):
@@ -414,6 +414,95 @@ class Hooks(unittest.TestCase):
         a = self.run_hook("check.py", json.dumps({"session_id": "chat-a", "hook_event_name": "UserPromptSubmit"}))
         b = self.run_hook("check.py", json.dumps({"session_id": "chat-b", "hook_event_name": "UserPromptSubmit"}))
         self.assertIn("ANOTHER chat that was closed", a.stdout); self.assertEqual(b.stdout.strip(), "")
+
+
+def transcript(path, turns, entrypoint=None):
+    """Write a small transcript. turns = [("user"|"assistant"|"tool_use"|"tool_result", text)]."""
+    lines = []
+    for kind, text in turns:
+        if kind == "user": d = {"type": "user", "message": {"role": "user", "content": text}}
+        elif kind == "assistant": d = {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}}
+        elif kind == "tool_use": d = {"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}}
+        else: d = {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": text}]}}
+        if entrypoint: d["entrypoint"] = entrypoint
+        lines.append(json.dumps(d))
+    path = pathlib.Path(path); path.parent.mkdir(parents=True, exist_ok=True); path.write_text("\n".join(lines) + "\n")
+    return str(path)
+
+APP_PROMPT = "You are the classifier of a product. " + "Context line. " * 140 + "Return ONLY a JSON object with keys a and b."
+APP_REPLY = '```json\n{"a": 1, "b": "two"}\n```'
+
+
+class AppCalls(unittest.TestCase):
+    """Automated `claude -p` / Agent SDK sessions (an app's product prompts) are never queued, harvested or asked."""
+    def setUp(self):
+        fresh(); self.d = SBX / "app_calls"; shutil.rmtree(self.d, ignore_errors=True)
+        self.started = []; self._sr = C.start_runner; C.start_runner = lambda: self.started.append(1)
+    def tearDown(self): C.start_runner = self._sr
+
+    def test_entrypoint_field_decides(self):
+        sdk = transcript(self.d / "sdk.jsonl", [("user", "hi"), ("assistant", "hello")], "sdk-cli")
+        cli = transcript(self.d / "cli.jsonl", [("user", APP_PROMPT), ("assistant", APP_REPLY)], "cli")
+        self.assertTrue(C.is_app_call(sdk))
+        self.assertFalse(C.is_app_call(cli))                     # the field wins over a content that looks automated
+        self.assertTrue(C.is_app_call(transcript(self.d / "ts.jsonl", [("user", "x")], "sdk-ts")))
+
+    def test_content_fallback_without_entrypoint(self):
+        self.assertTrue(C.is_app_call(transcript(self.d / "a.jsonl", [("user", APP_PROMPT), ("assistant", APP_REPLY)])))
+        self.assertFalse(C.is_app_call(transcript(self.d / "b.jsonl", [("user", APP_PROMPT), ("assistant", "Sure, here it is: a=1")])))
+        self.assertFalse(C.is_app_call(transcript(self.d / "c.jsonl", [("user", "Return ONLY a JSON object."), ("assistant", APP_REPLY)])))
+        self.assertFalse(C.is_app_call(transcript(self.d / "d.jsonl", [("user", APP_PROMPT), ("tool_use", ""), ("tool_result", "ok"), ("assistant", APP_REPLY)])))
+        self.assertFalse(C.is_app_call(transcript(self.d / "e.jsonl", [("user", APP_PROMPT), ("assistant", APP_REPLY)] * 3)))
+        self.assertFalse(C.is_app_call(self.d / "missing.jsonl"))
+        self.assertFalse(C.is_app_call(str(F.build(self.d / "fixture"))))   # the synthetic chat used everywhere else
+
+    def test_hook_environment(self):
+        self.assertTrue(C.is_app_session(None, {C.ENTRY_ENV: "sdk-cli"}))
+        self.assertFalse(C.is_app_session(None, {C.ENTRY_ENV: "cli"}))
+        self.assertFalse(C.is_app_session(None, {}))
+
+    def test_sdk_session_is_not_queued_interactive_one_is(self):
+        env = dict(os.environ); os.environ.pop(C.ENTRY_ENV, None)
+        try:
+            sdk = transcript(self.d / "sdk.jsonl", [("user", "hi"), ("assistant", "hello")], "sdk-cli")
+            self.assertFalse(enqueue.enqueue({"session_id": "app1", "transcript_path": sdk, "hook_event_name": "SessionEnd"}))
+            self.assertFalse((C.QUEUE / "app1.json").exists()); self.assertEqual(self.started, [])
+            cli = transcript(self.d / "cli.jsonl", [("user", "hi"), ("assistant", "hello")], "cli")
+            self.assertTrue(enqueue.enqueue({"session_id": "chat1", "transcript_path": cli, "hook_event_name": "SessionEnd"}))
+            self.assertTrue((C.QUEUE / "chat1.json").exists()); self.assertEqual(self.started, [1])
+            os.environ[C.ENTRY_ENV] = "sdk-cli"                    # the hook runs inside a claude -p process
+            self.assertFalse(enqueue.enqueue({"session_id": "chat2", "transcript_path": cli, "hook_event_name": "SessionEnd"}))
+        finally:
+            os.environ.clear(); os.environ.update(env)
+
+    def test_runner_skips_with_no_model_call(self):
+        sdk = transcript(self.d / "sdk.jsonl", [("user", APP_PROMPT * 3), ("assistant", APP_REPLY)], "sdk-cli")
+        def ask(*a, **k): raise AssertionError("no model call for an app session")
+        out = runner.process({"session_id": "app2", "transcript": sdk, "force": True}, ask=ask)
+        self.assertIn("app call", out); self.assertEqual(C.load(C.STATE / "app2.json")["skipped"], "app_call")
+        self.assertEqual(list(C.PROPS.glob("app2/*.json")), [])
+
+    def test_app_session_never_gets_the_question(self):
+        C.save(C.PROPS / "closed" / "a.json", {"session_id": "closed", "status": "ready", "ended": True, "proposals": [
+            {"id": "p1", "kind": "memory_rule", "target": "y", "title": "T", "why": "w", "proof": {"status": "n/a"}}]})
+        e = dict(os.environ); e.pop(C.CHILD_ENV, None); e[C.ENTRY_ENV] = "sdk-cli"
+        r = subprocess.run([sys.executable, str(SCRIPTS / "check.py")], input=json.dumps({"session_id": "app3", "hook_event_name": "UserPromptSubmit"}),
+                           capture_output=True, text=True, env=e, timeout=30)
+        self.assertEqual(r.stdout.strip(), ""); self.assertIsNone(C.load(C.PROPS / "closed" / "a.json").get("claimed_by"))
+
+    def test_own_headless_calls_cannot_be_harvested(self):
+        """The plugin's own claude -p: hooks disabled, no transcript kept, marked as our child, and left to be marked sdk-cli."""
+        seen = {}
+        class R: returncode = 0; stderr = ""; stdout = json.dumps({"type": "result", "result": "{}", "usage": {}, "total_cost_usd": 0})
+        def fake_run(cmd, **kw): seen.update(cmd=cmd, env=kw["env"]); return R()
+        real, runner.subprocess.run = runner.subprocess.run, fake_run
+        os.environ[C.ENTRY_ENV] = "cli"
+        try: runner.ask_claude("x", "harvest", "")
+        finally: runner.subprocess.run = real; os.environ.pop(C.ENTRY_ENV, None)
+        cmd = seen["cmd"]
+        self.assertIn("--no-session-persistence", cmd)
+        self.assertTrue(json.loads(cmd[cmd.index("--settings") + 1])["disableAllHooks"])
+        self.assertEqual(seen["env"][C.CHILD_ENV], "1"); self.assertNotIn(C.ENTRY_ENV, seen["env"])
 
 
 class RecordedRun(unittest.TestCase):

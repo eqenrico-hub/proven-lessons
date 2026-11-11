@@ -8,6 +8,8 @@ import common as C
 def enqueue(data, force=False):
     sid, tp = data.get("session_id"), data.get("transcript_path")
     if not (sid and tp): return False
+    if C.is_app_session(tp):                                   # a script's / app's `claude -p` call, not a chat
+        C.log(f"enqueue {sid}: skipped, app call (claude -p / SDK session)"); return False
     q = C.load(C.QUEUE / f"{sid}.json", {}) or {}
     ev = data.get("hook_event_name") or "PreCompact"
     q.update(session_id=sid, transcript=tp, cwd=data.get("cwd"), trigger=data.get("trigger") or data.get("reason"), event=ev,

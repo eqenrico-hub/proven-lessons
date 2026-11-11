@@ -115,6 +115,58 @@ def t(key, **kw):
     try: return s.format(**kw)
     except Exception: return s
 
+# ------------------------------------------------------------------ app calls (automated `claude -p` / Agent SDK sessions)
+# SessionEnd also fires when a script or an app calls Claude headlessly. Those sessions are the app's product prompts, not a
+# chat with the user, so they are never queued, harvested or asked the decision question. Found on the author's machine:
+# before this check, one app's calls produced dozens of harvest runs in an hour.
+ENTRY_ENV = "CLAUDE_CODE_ENTRYPOINT"
+import re as _re
+_FMT = _re.compile(r"(Answer as JSON only|Return ONLY a JSON|Respond (only )?with JSON|Output only)", _re.I)
+
+def is_app_entrypoint(entry):
+    """'sdk-cli' (claude -p), 'sdk-ts' / 'sdk-py' (Agent SDK). Interactive ones are 'cli', IDE extensions and so on."""
+    return bool(entry) and str(entry).startswith("sdk-")
+
+def is_app_call(transcript_path):
+    """True for an automated `claude -p` / SDK session. The transcript's first `entrypoint` field decides. Only when no line
+    carries one: the content test (<= 2 user turns, no tools, every user turn >= 1500 chars with an output-format order,
+    every reply parses as JSON). In doubt: False (the session is treated as a chat)."""
+    users, replies, tools, entry = [], [], False, None
+    try:
+        with open(transcript_path, errors="ignore") as f:
+            for line in f:
+                try: d = json.loads(line)
+                except Exception: continue
+                if not isinstance(d, dict): continue
+                entry = entry or d.get("entrypoint")
+                if entry: break
+                m = d.get("message") or {}; c = m.get("content") if isinstance(m, dict) else None
+                if d.get("type") == "user" and not d.get("isMeta"):
+                    if isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "tool_result" for b in c): tools = True; continue
+                    users.append(c if isinstance(c, str) else " ".join(b.get("text", "") for b in c or [] if isinstance(b, dict)))
+                elif d.get("type") == "assistant":
+                    if isinstance(c, list) and any(isinstance(b, dict) and b.get("type") == "tool_use" for b in c): tools = True
+                    replies.append(" ".join(b.get("text", "") for b in c or [] if isinstance(b, dict)) if isinstance(c, list) else str(c or ""))
+                if tools or len(users) > 2: return False          # a real chat: stop reading (hooks call this on every prompt)
+    except (OSError, TypeError, ValueError):
+        return False
+    if entry: return is_app_entrypoint(entry)
+    if not users or len(users) > 2 or tools: return False
+    if not all(len(u) >= 1500 and _FMT.search(u) for u in users): return False
+    def _js(a):
+        a = a.strip().strip("`").strip()
+        a = a[4:] if a.lower().startswith("json") else a
+        try: json.loads(a); return True
+        except Exception: return False
+    return bool(replies) and all(_js(a) for a in replies if a.strip())
+
+def is_app_session(transcript_path=None, env=None):
+    """For hooks: the session firing the hook is an app call if Claude Code says so in the hook's environment (works even
+    before the transcript exists) or the transcript does."""
+    env = os.environ if env is None else env
+    if is_app_entrypoint(env.get(ENTRY_ENV)): return True
+    return bool(transcript_path) and is_app_call(transcript_path)
+
 # ------------------------------------------------------------------ io helpers
 def log(msg):
     LOGS.mkdir(parents=True, exist_ok=True)

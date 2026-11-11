@@ -53,7 +53,7 @@ A month later, the effectiveness report (`~/.claude/proven-lessons/effectiveness
 
 ## Numbers from the author's own use
 
-On 77 of the author's real chats (one evening, the pre-release build), the harvest made 94 proposals. 51 of them came from a concrete failure and were tested on it. On the first check, 42 caught their failure, 5 missed it and 4 also flagged the good case. The automatic rewrite fixed 4 of the 6 it tried, so 46 of 51 passed in the end. 72 of 87 runs proposed nothing new, because what the chat taught was already covered by an existing skill or rule. Recurrence tracking has no meaningful data yet: the ledger was hours old. How each number was counted: [launch/numbers.md](launch/numbers.md).
+On the author's first 3 real chats (a few hours, one long chat harvested 22 times as it grew), the harvest made 103 proposals. 60 of them came from a concrete failure and were tested on it. On the first check, 49 caught their failure, 6 missed it and 5 also flagged the good case. The automatic rewrite fixed 4 of the 6 it tried, so 53 of 60 passed in the end. He saved 96 and rejected 6. Recurrence tracking has no meaningful data yet: the ledger was hours old. How each number was counted: [launch/numbers.md](launch/numbers.md).
 
 ## Install
 
@@ -110,16 +110,15 @@ Environment overrides: `PROVEN_LESSONS_<KEY>`, for example `PROVEN_LESSONS_MODEL
 
 ### Cost
 
-Each run makes **one harvest call plus one verify call**. A second verify call happens only when a rule was rewritten. Measured on 87 runs over 77 real chats:
+Each run makes **one harvest call plus one verify call**. A second verify call happens only when a rule was rewritten. Measured on 17 runs over real chats:
 
 | Call | Input tokens (median, range) | Output tokens (median) | API-equivalent cost, Opus-class model |
 |---|---|---|---|
-| harvest, run with proposals (15 runs) | 46k (30k – 84k) | 5.9k | ~$0.49 |
-| harvest, nothing new to propose (72 runs) | 35k | 0.6k | ~$0.28 |
-| verify (15 calls) | 6k | 2.0k | ~$0.07 |
-| re-verify (5 calls) | 4k | 0.8k | ~$0.04 |
+| harvest | 53k (41k – 84k) | 7.0k | ~$0.57 |
+| verify | 6k (4k – 18k) | 2.0k | ~$0.08 |
+| re-verify (5 of 17 runs) | 4k | 0.9k | ~$0.04 |
 
-Per run: median ~$0.28, and ~$0.56 when the run proposes something.
+Per run: median ~$0.61 (range $0.50 – $1.50).
 
 These are client-side estimates. On a subscription, they count against your usage limits instead. Each call also carries a fixed ~3.6k-token CLI overhead. To spend less, use a smaller `model`, raise `min_new_chars`, or set `verify: false`. Every call is logged in `~/.claude/proven-lessons/logs/tokens.jsonl`.
 
@@ -168,6 +167,8 @@ The other projects do things this one doesn't: AGENTS.md sync, knowledge article
 ## FAQ
 
 **Does it change my skills or CLAUDE.md on its own?** No. Saving only happens in the chat, after you tick a proposal in the question.
+
+**Does it run on my scripts' `claude -p` calls?** No. `SessionEnd` also fires when a script, an app or the Agent SDK calls Claude headlessly, and those sessions are your product's prompts, not a chat with you. The plugin recognises them (the transcript's `entrypoint` is `sdk-cli` / `sdk-ts` / `sdk-py`, or the same value is in the hook's `CLAUDE_CODE_ENTRYPOINT`; for old transcripts without the field, a content test is used instead). It doesn't queue them, harvest them, spend a model call on them, or put the decision question into their prompt. This was a real bug in the author's pre-release build: his own apps' calls produced 191 harvest runs in under two hours. The plugin's own background calls are excluded the same way, and they also run with hooks disabled and leave no transcript.
 
 **Will it slow down my sessions?** No. The hooks only queue the session and return immediately, well inside the 1.5 s budget Claude Code gives `SessionEnd`. The work runs in a detached background process, one at a time.
 
