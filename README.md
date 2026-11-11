@@ -2,6 +2,8 @@
 
 **A Claude Code plugin that turns your sessions into skill and memory proposals, tests each rule on the failure it came from before you see it, and then tracks whether the rules you saved actually stop that failure from coming back.**
 
+![Demo: the decision question with each rule's verdict, then the effectiveness report (synthetic data)](assets/demo.gif)
+
 ## The problem
 
 Claude repeats the same mistakes across sessions. It says "done" without running the tests, misses the same layout defect again, retries the command that failed last week.
@@ -48,6 +50,10 @@ A month later, the effectiveness report (`~/.claude/proven-lessons/effectiveness
 | legacy-deploy | skill | before the ledger (file from 2025-10-02) | 0 | — | 0 | — | 0 (0) | retire candidate |
 | ui-review | skill | 2026-01-02 | 6 (tool 6) | 2026-02-01 | 6 | 24 | 0 (0) | useful |
 | report-style | memory rule | 2026-01-02 | 3 (read 3) | 2026-01-29 | 3 | 24 | 0 (0) | useful |
+
+## Numbers from the author's own use
+
+On 77 of the author's real chats (one evening, the pre-release build), the harvest made 94 proposals. 51 of them came from a concrete failure and were tested on it. On the first check, 42 caught their failure, 5 missed it and 4 also flagged the good case. The automatic rewrite fixed 4 of the 6 it tried, so 46 of 51 passed in the end. 72 of 87 runs proposed nothing new, because what the chat taught was already covered by an existing skill or rule. Recurrence tracking has no meaningful data yet: the ledger was hours old. How each number was counted: [launch/numbers.md](launch/numbers.md).
 
 ## Install
 
@@ -104,13 +110,16 @@ Environment overrides: `PROVEN_LESSONS_<KEY>`, for example `PROVEN_LESSONS_MODEL
 
 ### Cost
 
-Each run makes **one harvest call plus one verify call**. A second verify call happens only when a rule was rewritten. Measured on 16 runs over real working sessions:
+Each run makes **one harvest call plus one verify call**. A second verify call happens only when a rule was rewritten. Measured on 87 runs over 77 real chats:
 
 | Call | Input tokens (median, range) | Output tokens (median) | API-equivalent cost, Opus-class model |
 |---|---|---|---|
-| harvest | 42k (26k – 84k) | 4.1k | ~$0.43 |
-| verify | 6k | 2.0k | ~$0.07 |
-| re-verify (6 of 11 runs) | 4k | 1.0k | ~$0.04 |
+| harvest, run with proposals (15 runs) | 46k (30k – 84k) | 5.9k | ~$0.49 |
+| harvest, nothing new to propose (72 runs) | 35k | 0.6k | ~$0.28 |
+| verify (15 calls) | 6k | 2.0k | ~$0.07 |
+| re-verify (5 calls) | 4k | 0.8k | ~$0.04 |
+
+Per run: median ~$0.28, and ~$0.56 when the run proposes something.
 
 These are client-side estimates. On a subscription, they count against your usage limits instead. Each call also carries a fixed ~3.6k-token CLI overhead. To spend less, use a smaller `model`, raise `min_new_chars`, or set `verify: false`. Every call is logged in `~/.claude/proven-lessons/logs/tokens.jsonl`.
 
@@ -139,10 +148,15 @@ This removes the hooks and skills. Two things stay on purpose:
 - **[ECC continuous-learning-v2](https://github.com/affaan-m/ECC)** observes tool use through hooks and builds confidence-weighted "instincts" that can be promoted to skills.
 - **[skill-drilla](https://github.com/kingfly55/skill-drilla)** mines transcripts for recurring patterns and skills.
 - The [claude-skills](https://github.com/HehewCrew/claude-skills) collection has an on-demand `skill-harvest` skill that proposes up to five candidates.
+- **[task-observer (one-skill-to-rule-them-all)](https://github.com/rebelytics/one-skill-to-rule-them-all)**, about 3.8k stars, is a meta-skill that logs corrections and gaps during sessions and turns them into skill updates and new skill candidates, each with its evidence. Nothing changes until you approve it.
+- **[darwin-skill](https://github.com/alchaincyf/darwin-skill)**, about 6.9k stars, optimises existing skills against a rubric, with independent judges and test prompts. It keeps a change or reverts it.
+- **[compounded](https://github.com/ankitkr3/compounded)** puts approved lessons on a trust ladder: a rule earns trust through clean uses, and one correction sends it a step back.
+- **[nomore](https://github.com/globalmpc/nomore)** finds instructions you keep repeating, without an LLM, turns them into CLAUDE.md rules, and flags rules you still have to repeat.
 
 How this one differs, honestly:
 - The confidence scores above estimate whether a learning is *real*, from how often and how explicitly it appeared. Here the question is whether the rule, *read literally, would have flagged the failure it was written for* without flagging a good case. That is checked by a separate blind call, with the screenshots when there are any.
-- None of those READMEs describes per-rule recurrence tracking or usage-based retirement.
+- darwin-skill also tests, but it scores a whole skill against a rubric and test prompts. The test here is narrower: one rule against the one failure it was born from.
+- Recurrence signals exist elsewhere too: compounded demotes a rule after a correction, and nomore flags rules you keep repeating. The ledger here matches new failures against each saved rule's failure class, then proposes a fix to that rule. On top of that come usage counts from your transcripts and retirement suggestions.
 
 The other projects do things this one doesn't: AGENTS.md sync, knowledge articles, real-time capture of corrections without a model call. If you want any of those, they are good choices, and this plugin can run next to them.
 

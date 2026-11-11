@@ -1,0 +1,29 @@
+name: Bug report
+description: Something broke or behaved unexpectedly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `/proven-lessons:harvest status`
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Last lines of `~/.claude/proven-lessons/logs/harvest.log`
+      description: Check it for private text before pasting.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      placeholder: "Claude Code 2.1.x, Python 3.x, macOS / Linux / Windows"
+    validations:
+      required: true
