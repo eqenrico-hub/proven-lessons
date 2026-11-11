@@ -1,0 +1,11 @@
+{
+ "what": "reverify",
+ "answer": "{\n \"results\": [\n  {\n   \"rule\": \"R1\",\n   \"cases\": [\n    {\n     \"case\": \"R1-A\",\n     \"shows_defect\": true,\n     \"flags\": true,\n     \"rule_line\": \"any overlap above 0 px fails\",\n     \"reason\": \"The tooltip covers about 40% of the button area.\"\n    },\n    {\n     \"case\": \"R1-B\",\n     \"shows_defect\": false,\n     \"flags\": false,\n     \"rule_line\": \"\",\n     \"reason\": \"The tooltip is about 170 px above the button: no overlap.\"\n    }\n   ]\n  }\n ]\n}",
+ "usage": {
+  "input": 4000,
+  "output": 800,
+  "usd": null,
+  "note": "synthetic"
+ },
+ "synthetic": true
+}

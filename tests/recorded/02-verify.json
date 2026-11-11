@@ -1,0 +1,11 @@
+{
+ "what": "verify",
+ "answer": "{\n \"results\": [\n  {\n   \"rule\": \"R1\",\n   \"cases\": [\n    {\n     \"case\": \"R1-A\",\n     \"shows_defect\": true,\n     \"flags\": true,\n     \"rule_line\": \"- Flag any screenshot where a tooltip is visible.\",\n     \"reason\": \"A tooltip is visible (it covers half of the button).\"\n    },\n    {\n     \"case\": \"R1-B\",\n     \"shows_defect\": false,\n     \"flags\": true,\n     \"rule_line\": \"- Flag any screenshot where a tooltip is visible.\",\n     \"reason\": \"A tooltip is visible, although it covers nothing.\"\n    }\n   ],\n   \"rewrite\": {\n    \"old\": \"- Flag any screenshot where a tooltip is visible.\",\n    \"new\": \"- Flag any screenshot where a tooltip, toast or popover covers any part of an interactive control (button, input, link); any overlap above 0 px fails.\"\n   }\n  },\n  {\n   \"rule\": \"R2\",\n   \"cases\": [\n    {\n     \"case\": \"R2-B\",\n     \"shows_defect\": true,\n     \"flags\": false,\n     \"rule_line\": \"\",\n     \"reason\": \"The rule is about commit messages; the case is a screenshot.\"\n    },\n    {\n     \"case\": \"R2-A\",\n     \"shows_defect\": false,\n     \"flags\": false,\n     \"rule_line\": \"\",\n     \"reason\": \"Nothing about commit messages here.\"\n    }\n   ],\n   \"rewrite\": null\n  },\n  {\n   \"rule\": \"R3\",\n   \"cases\": [\n    {\n     \"case\": \"R3-A\",\n     \"shows_defect\": true,\n     \"flags\": true,\n     \"rule_line\": \"list each suite with its own summary line\",\n     \"reason\": \"Only the unit suite was run; the e2e suite has no summary line.\"\n    }\n   ],\n   \"rewrite\": null\n  }\n ]\n}",
+ "usage": {
+  "input": 6000,
+  "output": 1500,
+  "usd": null,
+  "note": "synthetic"
+ },
+ "synthetic": true
+}
