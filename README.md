@@ -60,7 +60,7 @@ On the author's first 3 real chats (a few hours, one long chat harvested 22 time
 Inside Claude Code:
 
 ```
-/plugin marketplace add OWNER/proven-lessons
+/plugin marketplace add eqenrico-hub/proven-lessons
 /plugin install proven-lessons@proven-lessons
 ```
 

@@ -1,7 +1,7 @@
 {
   "name": "proven-lessons",
   "description": "Proven Lessons: skill and memory proposals tested on the failure they came from.",
-  "owner": { "name": "OWNER_NAME" },
+  "owner": { "name": "Enrico Quaglia" },
   "plugins": [
     {
       "name": "proven-lessons",

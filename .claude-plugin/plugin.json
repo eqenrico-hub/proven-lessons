@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "description": "Turns your Claude Code sessions into skill and memory proposals, tests every rule on the failure it came from before you see it, and measures whether saved rules keep working.",
   "author": {
-    "name": "OWNER_NAME"
+    "name": "Enrico Quaglia"
   },
-  "homepage": "https://github.com/OWNER/proven-lessons",
-  "repository": "https://github.com/OWNER/proven-lessons",
+  "homepage": "https://github.com/eqenrico-hub/proven-lessons",
+  "repository": "https://github.com/eqenrico-hub/proven-lessons",
   "license": "MIT",
   "keywords": [
     "skills",
