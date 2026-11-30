@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.1 (2026-11-30)
+
+- `PRIVACY.md`, `SECURITY.md` and a Support section; `network.hosts` declared (empty: the plugin contacts no host of its own).
+- CI: the offline tests run on Linux and macOS, Python 3.9 and 3.12.
+- The `session-harvest` skill is now a standard Agent Skill (`license`, `compatibility`, `metadata`) and installs with `npx skills add eqenrico-hub/proven-lessons --skill session-harvest`; the README says honestly what only works in Claude Code.
+- Three try-it prompts and the cost and "runs on your machine" disclosure above the fold.
+
 ## v0.1.0 (2026-11-29)
 
 First public version.

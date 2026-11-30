@@ -1,12 +1,17 @@
 ---
 name: session-harvest
 description: Harvest reusable skills, skill extensions and standing rules from a long work session. Re-read the conversation, list every method the user asked for or corrected, every workflow that worked and every failure that cost time, compare against the existing skills and memory, then PROPOSE new skills, extensions or memory rules and save only the ones the user picks. Use when the user asks "is there anything here that should become a skill?", at the end of a long session that taught new methods, or after a run of corrections on the same theme. The proven-lessons plugin also runs this method automatically in the background.
+license: MIT
+compatibility: Any agent that can read its own conversation history. The Claude Code plugin adds automatic background harvesting.
+metadata:
+  author: Enrico Quaglia
+  repository: https://github.com/eqenrico-hub/proven-lessons
 ---
 
 # Session harvest
 
 ## 1. Collect (local only)
-- **Source:** the current conversation, or a JSONL transcript under `~/.claude/projects/<project>/`. Read it locally (jq or Python).
+- **Source:** the current conversation, or the transcript your agent keeps on disk (Claude Code: JSONL under `~/.claude/projects/<project>/`; other agents keep sessions elsewhere: look in the agent's own data folder, or export the session to a file). Read it locally (jq or Python).
 - **Never** send a transcript to a third-party service. It can contain secrets and private data.
 - Extract four lists:
   1. **The user's corrections and standards**, quoted verbatim ("don't simplify anything", "the clicked row must not move").

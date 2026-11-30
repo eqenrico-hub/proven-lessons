@@ -11,7 +11,7 @@
 /plugin install proven-lessons@proven-lessons
 ```
 
-Nothing is saved without your tick, and everything stays on your machine. [How it works and the real numbers](#what-is-different-here)
+Nothing is saved without your tick, and your data stays on your machine. It does run background `claude -p` calls on your own Claude Code (about $0.60 per harvest at API prices; on a subscription they count against your limits), and it works in Claude Code only for now. [How it works and the real numbers](#what-is-different-here) · [Privacy](PRIVACY.md)
 
 
 ![Demo: the decision question with each rule's verdict, then the effectiveness report (synthetic data)](assets/demo.gif)
@@ -67,6 +67,14 @@ A month later, the effectiveness report (`~/.claude/proven-lessons/effectiveness
 
 On the author's first 3 real chats (a few hours, one long chat harvested 22 times as it grew), the harvest made 103 proposals. 60 of them came from a concrete failure and were tested on it. On the first check, 49 caught their failure, 6 missed it and 5 also flagged the good case. The automatic rewrite fixed 4 of the 6 it tried, so 53 of 60 passed in the end. He saved 96 and rejected 6. Recurrence tracking has no meaningful data yet: the ledger was hours old. How each number was counted: [launch/numbers.md](launch/numbers.md).
 
+## Try it in three prompts
+
+After a few chats (or right away, on the chat you are in), inside Claude Code:
+
+1. `/proven-lessons:session-harvest` — run the method by hand on this conversation. You get the multi-select question with each rule's verdict.
+2. `/proven-lessons:harvest status` — see what is queued, running or waiting for your decision, and what it has cost so far.
+3. `/proven-lessons:harvest report` — print the effectiveness report: which saved rules are used, which let the failure come back, which are retire candidates.
+
 ## Install
 
 Inside Claude Code:
@@ -78,7 +86,41 @@ Inside Claude Code:
 
 Then restart Claude Code, or run `/reload-plugins`. That's it: Claude Code registers the plugin's hooks when the plugin is enabled. You don't edit `settings.json` by hand, and no install script touches it.
 
+### Other agents (manual mode)
+
+The background automation is a Claude Code plugin. The method itself is also a plain Agent Skill, so you can use it by hand in other agents (Codex, OpenCode, Cursor, Gemini CLI and others that load `SKILL.md` skills):
+
+```
+npx skills add eqenrico-hub/proven-lessons --skill session-harvest
+```
+
+| | Claude Code plugin | Other agents (skill only) |
+|---|---|---|
+| Run the method on a conversation, you pick what to save | yes | yes, you ask for it |
+| Automatic background harvest before compaction / at chat end | yes | no |
+| Each rule tested blind on its own failure | yes | yes, if the agent can start a second call |
+| Ledger, recurrence tracking, effectiveness report | yes | no |
+
+Tested only in Claude Code so far. If it does not work in your agent, please [open an issue](https://github.com/eqenrico-hub/proven-lessons/issues/new/choose) and say which one.
+
 **Requirements:** Claude Code with plugin support (tested on 2.1.322), and Python 3.9+ on `PATH` (standard library only). Optional: `ffmpeg` to attach video frames. For screenshots, any one of `sips` (built into macOS), Pillow or `ffmpeg`. Tested on macOS; Linux should work. On Windows the hooks need Git Bash (`sh`), which is untested. If Python is missing, the hooks do nothing and Claude tells you once.
+
+### Other agents (manual only)
+
+The method itself, as a standard Agent Skill, also installs in other coding agents:
+
+```
+npx skills add eqenrico-hub/proven-lessons --skill session-harvest
+```
+
+| | Claude Code plugin | Other agents (skill only) |
+|---|---|---|
+| Run the method by hand on a conversation | yes | yes |
+| Automatic background harvest | yes | no |
+| Blind proof run in a locked-down call | yes | no |
+| Ledger and effectiveness report | yes | no |
+
+The automatic parts depend on Claude Code's hooks and CLI, so they are not available elsewhere. Ports for other agents are welcome: see [ROADMAP.md](ROADMAP.md).
 
 ## Use
 
@@ -133,6 +175,10 @@ Each run makes **one harvest call plus one verify call**. A second verify call h
 Per run: median ~$0.61 (range $0.50 – $1.50).
 
 These are client-side estimates. On a subscription, they count against your usage limits instead. Each call also carries a fixed ~3.6k-token CLI overhead. To spend less, use a smaller `model`, raise `min_new_chars`, or set `verify: false`. Every call is logged in `~/.claude/proven-lessons/logs/tokens.jsonl`.
+
+## Support
+
+Questions, a wrong verdict or a bug: [open an issue](https://github.com/eqenrico-hub/proven-lessons/issues/new/choose) or start a [discussion](https://github.com/eqenrico-hub/proven-lessons/discussions). Security problems: see [SECURITY.md](SECURITY.md).
 
 ## Uninstall
 

@@ -1,6 +1,6 @@
 ---
 name: harvest
-description: Status and controls of the proven-lessons background harvest - show status, harvest this session now, answer pending proposals, retry a failed run, print the effectiveness report.
+description: Status and controls of the proven-lessons background harvest - show status, harvest this session now, answer pending proposals, retry a failed run, print the effectiveness report. Claude Code plugin only: do not use in other agents.
 argument-hint: "[status|run|decide|retry|report|config]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" *), Bash(python "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" *)
