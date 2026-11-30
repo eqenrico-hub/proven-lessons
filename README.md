@@ -2,6 +2,18 @@
 
 **A Claude Code plugin that turns your sessions into skill and memory proposals, tests each rule on the failure it came from before you see it, and then tracks whether the rules you saved actually stop that failure from coming back.**
 
+[![tests](https://github.com/eqenrico-hub/proven-lessons/actions/workflows/test.yml/badge.svg)](https://github.com/eqenrico-hub/proven-lessons/actions/workflows/test.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-orange.svg)](#install)
+
+**Install in 30 seconds**, inside Claude Code:
+
+```
+/plugin marketplace add eqenrico-hub/proven-lessons
+/plugin install proven-lessons@proven-lessons
+```
+
+Nothing is saved without your tick, and everything stays on your machine. [How it works and the real numbers](#what-is-different-here)
+
+
 ![Demo: the decision question with each rule's verdict, then the effectiveness report (synthetic data)](assets/demo.gif)
 
 ## The problem
