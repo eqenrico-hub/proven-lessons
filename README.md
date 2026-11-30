@@ -105,23 +105,6 @@ Tested only in Claude Code so far. If it does not work in your agent, please [op
 
 **Requirements:** Claude Code with plugin support (tested on 2.1.322), and Python 3.9+ on `PATH` (standard library only). Optional: `ffmpeg` to attach video frames. For screenshots, any one of `sips` (built into macOS), Pillow or `ffmpeg`. Tested on macOS; Linux should work. On Windows the hooks need Git Bash (`sh`), which is untested. If Python is missing, the hooks do nothing and Claude tells you once.
 
-### Other agents (manual only)
-
-The method itself, as a standard Agent Skill, also installs in other coding agents:
-
-```
-npx skills add eqenrico-hub/proven-lessons --skill session-harvest
-```
-
-| | Claude Code plugin | Other agents (skill only) |
-|---|---|---|
-| Run the method by hand on a conversation | yes | yes |
-| Automatic background harvest | yes | no |
-| Blind proof run in a locked-down call | yes | no |
-| Ledger and effectiveness report | yes | no |
-
-The automatic parts depend on Claude Code's hooks and CLI, so they are not available elsewhere. Ports for other agents are welcome: see [ROADMAP.md](ROADMAP.md).
-
 ## Use
 
 - **Automatic:** nothing to do. The harvest runs in the background before each compaction and when a chat ends. Proposals from a chat you already closed are offered in the next chat you open, once.
