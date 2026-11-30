@@ -1,6 +1,8 @@
 # Proven Lessons
 
-**A Claude Code plugin that turns your sessions into skill and memory proposals, tests each rule on the failure it came from before you see it, and then tracks whether the rules you saved actually stop that failure from coming back.**
+**Rules in your CLAUDE.md that nobody tested are just hopes.** Proven Lessons tests each rule on the mistake it came from, and tells you when the mistake comes back anyway.
+
+A Claude Code plugin that turns your sessions into skill and memory proposals, tests each rule on the failure it came from before you see it, and then tracks whether the rules you saved actually stop that failure from coming back.
 
 [![tests](https://github.com/eqenrico-hub/proven-lessons/actions/workflows/test.yml/badge.svg)](https://github.com/eqenrico-hub/proven-lessons/actions/workflows/test.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-orange.svg)](#install)
 
