@@ -22,5 +22,9 @@
   ],
   "network": {
     "hosts": []
-  }
+  },
+  "icon": "./.claude-plugin/icon.png",
+  "supportUrl": "https://github.com/eqenrico-hub/proven-lessons/issues",
+  "privacyPolicyUrl": "https://github.com/eqenrico-hub/proven-lessons/blob/main/PRIVACY.md",
+  "documentationUrl": "https://github.com/eqenrico-hub/proven-lessons#readme"
 }
