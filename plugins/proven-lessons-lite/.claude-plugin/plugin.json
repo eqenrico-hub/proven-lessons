@@ -1,0 +1,24 @@
+{
+  "name": "proven-lessons-lite",
+  "displayName": "Proven Lessons (skill only)",
+  "version": "0.1.1",
+  "description": "A skill that turns a long Claude session into skill and memory proposals, each checked against the failure it came from. You run it by hand and you pick what to save. The full plugin adds background automation and a ledger.",
+  "author": {
+    "name": "Enrico Quaglia",
+    "url": "https://github.com/eqenrico-hub"
+  },
+  "homepage": "https://github.com/eqenrico-hub/proven-lessons",
+  "repository": "https://github.com/eqenrico-hub/proven-lessons",
+  "license": "MIT",
+  "keywords": [
+    "skills",
+    "memory",
+    "lessons-learned",
+    "self-improvement",
+    "evaluation"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "supportUrl": "https://github.com/eqenrico-hub/proven-lessons/issues",
+  "privacyPolicyUrl": "https://github.com/eqenrico-hub/proven-lessons/blob/main/PRIVACY.md",
+  "documentationUrl": "https://github.com/eqenrico-hub/proven-lessons#readme"
+}

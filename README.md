@@ -88,6 +88,10 @@ Inside Claude Code:
 
 Then restart Claude Code, or run `/reload-plugins`. That's it: Claude Code registers the plugin's hooks when the plugin is enabled. You don't edit `settings.json` by hand, and no install script touches it.
 
+### Skill-only edition
+
+Prefer no hooks and no background process? `plugins/proven-lessons-lite` is the same method as a single skill you run by hand (no scripts, no hooks): `/plugin install proven-lessons-lite@proven-lessons`. The full plugin above is the one with the automation and the ledger.
+
 ### Other agents (manual mode)
 
 The background automation is a Claude Code plugin. The method itself is also a plain Agent Skill, so you can use it by hand in other agents that load `SKILL.md` skills (Codex, OpenCode, Cursor, Gemini CLI and others):

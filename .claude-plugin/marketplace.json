@@ -1,12 +1,19 @@
 {
   "name": "proven-lessons",
   "description": "Proven Lessons: skill and memory proposals tested on the failure they came from.",
-  "owner": { "name": "Enrico Quaglia" },
+  "owner": {
+    "name": "Enrico Quaglia"
+  },
   "plugins": [
     {
       "name": "proven-lessons",
       "source": "./",
       "description": "Turns your sessions into skill and memory proposals, tests each rule on its own failure, and tracks whether saved rules keep working."
+    },
+    {
+      "name": "proven-lessons-lite",
+      "source": "./plugins/proven-lessons-lite",
+      "description": "Skill only: run the harvest by hand on a conversation and pick what to save. No hooks, no scripts."
     }
   ]
 }

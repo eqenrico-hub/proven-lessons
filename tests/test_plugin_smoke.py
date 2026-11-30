@@ -138,3 +138,22 @@ class RealCliInstall(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+
+class LiteEdition(unittest.TestCase):
+    """The skill-only edition (plugins/proven-lessons-lite, submitted to the directory) must not drift from the real skill."""
+    def test_lite_skill_is_the_same_method(self):
+        root = pathlib.Path(__file__).resolve().parent.parent
+        a = (root / "skills/session-harvest/SKILL.md").read_text()
+        b = (root / "plugins/proven-lessons-lite/skills/session-harvest/SKILL.md").read_text()
+        norm = lambda s: s.replace("The proven-lessons plugin also runs this method automatically in the background.", "").replace("The full Proven Lessons plugin (github.com/eqenrico-hub/proven-lessons) runs this method automatically in the background.", "")
+        self.assertEqual(norm(a), norm(b))
+
+    def test_lite_has_no_code(self):
+        root = pathlib.Path(__file__).resolve().parent.parent / "plugins/proven-lessons-lite"
+        allowed = {".md", ".json", ".png"}
+        files = [p for p in root.rglob("*") if p.is_file()]
+        self.assertTrue(files)
+        for p in files:
+            self.assertTrue(p.suffix in allowed or p.name == "LICENSE", p)
+            self.assertFalse(p.read_bytes().startswith(b"#!"), p)

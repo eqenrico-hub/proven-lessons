@@ -2,6 +2,8 @@
 
 ## v0.1.1 (2026-11-30)
 
+- `plugins/proven-lessons-lite`: a skill-only edition (no hooks, no scripts) for people and catalogs that accept only text. Same `session-harvest` skill, kept identical by a test.
+
 - `PRIVACY.md`, `SECURITY.md` and a Support section; `network.hosts` declared (empty: the plugin contacts no host of its own).
 - CI: the offline tests run on Linux and macOS, Python 3.9 and 3.12.
 - The `session-harvest` skill is now a standard Agent Skill (`license`, `compatibility`, `metadata`) and installs with `npx skills add eqenrico-hub/proven-lessons --skill session-harvest`; the README says honestly what only works in Claude Code.
