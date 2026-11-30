@@ -86,6 +86,23 @@ Inside Claude Code:
 
 Then restart Claude Code, or run `/reload-plugins`. That's it: Claude Code registers the plugin's hooks when the plugin is enabled. You don't edit `settings.json` by hand, and no install script touches it.
 
+### Other agents (manual mode)
+
+The background automation is a Claude Code plugin. The method itself is also a plain Agent Skill, so you can use it by hand in other agents that load `SKILL.md` skills (Codex, OpenCode, Cursor, Gemini CLI and others):
+
+```
+npx skills add eqenrico-hub/proven-lessons --skill session-harvest
+```
+
+| | Claude Code plugin | Other agents (skill only) |
+|---|---|---|
+| Run the method on a conversation, you pick what to save | yes | yes, you ask for it |
+| Automatic background harvest before compaction / at chat end | yes | no |
+| Each rule tested blind on its own failure | yes | only if the agent can start a second call |
+| Ledger, recurrence tracking, effectiveness report | yes | no |
+
+Tested only in Claude Code so far. If it does not work in your agent, please [open an issue](https://github.com/eqenrico-hub/proven-lessons/issues/new/choose) and say which one.
+
 **Requirements:** Claude Code with plugin support (tested on 2.1.322), and Python 3.9+ on `PATH` (standard library only). Optional: `ffmpeg` to attach video frames. For screenshots, any one of `sips` (built into macOS), Pillow or `ffmpeg`. Tested on macOS; Linux should work. On Windows the hooks need Git Bash (`sh`), which is untested. If Python is missing, the hooks do nothing and Claude tells you once.
 
 ## Use
