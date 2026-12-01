@@ -223,6 +223,10 @@ Rules:
 - "signature": one canonical sentence naming the CLASS of failure the proposal prevents, general, no project names
   (e.g. "a task is reported done before the test suite was run"), and "keywords": 3-5 words. "" / [] when it prevents
   no failure.
+- CHECK KIND. For each proposal set "check_kind": "mechanical" when a program can decide it from the tool call or file alone
+  (a forbidden import, a path outside the repo, a command that must not run, "run the tests before saying done" as a hook)
+  AND the draft contains that check as text; "judgment" for anything that needs reading meaning ("do not restructure files
+  nobody asked about", tone, scope). When unsure, "judgment".
 - CODE CHECKS (scripts, regex, tests) may be proposed, as TEXT inside the draft only: they are never executed
   automatically; set "code_check": true on such proposals.
 - RECURRENCES. SAVED RULES lists rules the user already saved, each with the failure class it should prevent. If a failure
@@ -232,7 +236,7 @@ Rules:
 {"proposals":[{"id":"p1","kind":"new_skill|extend_skill|memory_rule","target":"<existing skill name, or new kebab-case name, or memory topic>",
   "title":"<short title>","why":"<one line: what it would change next time>",
   "evidence":["<verbatim quote>", "..."],"draft":"<full SKILL.md for new_skill | the section to append (marked 'ADDED <date>') for extend_skill | the memory text for memory_rule>",
-  "case":{...} or null,"signature":"...","keywords":["..."],"code_check":false}],
+  "case":{...} or null,"signature":"...","keywords":["..."],"code_check":false,"check_kind":"judgment"}],
  "recurrences":[{"ledger_id":"L1","failure_quote":"<verbatim>","artifacts":[{"id":"A2","t":0.0}],"negative":{...} or null,
   "why_missed":"<one line: why the saved rule did not stop it>","draft":"<the section to add to the rule's target so it catches this too, marked 'ADDED <date> - strengthens <ledger_id>'>"}],
  "covered":[{"what":"...","by":"<skill or memory>"}]}
@@ -366,8 +370,13 @@ def prove(props, arts, sid, ask, cfg=None):
         if not cfg.get("verify", True):
             for p in P: p["proof"] = {"status": "n/a"} if not V.testable(p) else {"status": "error", "error": "verify is off in the config"}
             return {"status": "off"}
+        for p in P:                                              # cross-session control: the hardest good case of another session
+            if V.testable(p): p["case"]["foreign"] = V.pool_pick(sid, V.rule_text(p), p["case"].get("failure"))
         info = V.verify_all(P, lambda blocks, what: ask(blocks, what, sid), language=cfg.get("language"), send_images=cfg.get("send_images", True))
         info["status"] = "ok"
+        info["tally"] = V.tally(P)
+        try: V.pool_add(sid, P)
+        except Exception as e: C.log(f"pool ERROR {e!r}"[:300])
         return info
     except Exception as e:
         C.log(f"proof ERROR {sid}: {e!r}"[:800])
@@ -452,7 +461,7 @@ def process(item, ask=None):
     C.save(C.STATE / f"{sid}.json", {**st, "offset": total, "fail_offsets": fail_offs, "updated": time.time()})
     _after_run(sid, run_at)
     sts = [((p.get("proof") or {}).get("status") or "n/a") for p in props.get("proposals", [])]
-    tally = ", ".join(f"{k} {sts.count(k)}" for k in ("caught", "missed", "overfires", "error", "n/a") if sts.count(k))
+    tally = ", ".join(f"{k} {sts.count(k)}" for k in ("caught", "missed", "overfires", "mechanical", "error", "n/a") if sts.count(k))
     return (f"{len(props.get('proposals', []))} proposals ({len(fails)} chars of failures, {len(arts)} artifacts; proof: {tally}; "
             f"{len(CALLS)} calls, {cost['input']} in / {cost['output']} out tokens, ${cost['usd']}) -> {pfile}")
 

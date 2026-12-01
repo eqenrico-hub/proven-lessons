@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+Answers to the critiques on the first public thread.
+
+- **Cross-session control.** The checker now also sees, as a blind third case, the hardest good case (closest wording) from a *different* session, taken from a local pool (`good_cases.json`, text only, last 200). If the rule flags it, the rule is "also flags a good case". When the pool has nothing from another session yet, the label says "not cross-checked" instead of passing silently.
+- **Echo check.** A deterministic token-overlap check (no model) marks rules that repeat file names, identifiers or most of the words of the chat they came from: "echo risk". It is a warning, it never changes the status.
+- **Over-flags are reported apart from misses.** New tally with a false-positive rate; the decision question says not to recommend rules that flag a good case, and says why (they get deleted within a week).
+- **Mechanical rules go to a hook, not to a model.** The harvest tags each proposal `mechanical` or `judgment`. A mechanical rule that carries its check as text is not sent to the checker; it is offered as a hook, and Claude runs it in the chat on the failure's files and on the good case before saving. Judgment rules keep the blind check.
+
 ## v0.1.1 (2026-11-30)
 
 - `plugins/proven-lessons-lite`: a skill-only edition (no hooks, no scripts) for people and catalogs that accept only text. Same `session-harvest` skill, kept identical by a test.

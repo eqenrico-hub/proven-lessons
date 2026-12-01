@@ -53,7 +53,7 @@ def instructions(p, d, sid):
     """The context that makes Claude ask the decision question for one proposals file."""
     lst = "\n".join(_line(x) for x in d.get("proposals", []))
     proofed = any((x.get("proof") or {}).get("status") for x in d.get("proposals", []))
-    marks = " / ".join(C.t(k) for k in ("mark_caught", "mark_missed", "mark_overfires", "mark_na"))
+    marks = " / ".join(C.t(k) for k in ("mark_caught", "mark_missed", "mark_overfires", "mark_mechanical", "mark_na"))
     skills, retired = C.CLAUDE_HOME / "skills", C.CLAUDE_HOME / "skills_retired"
     mark = f'"{C.PY}" "{C.CODE / "mark.py"}" "{p}" --saved <ids> --rejected <ids>'
     return (("SKILL HARVEST READY (automatic, from earlier in this chat). " if d.get("session_id") == sid else
@@ -69,6 +69,12 @@ def instructions(p, d, sid):
             "append the draft section to the SKILL.md of <target> (find it among the user's skills); memory_rule -> save it the "
             "way this user keeps standing rules (their auto-memory, or ask: project CLAUDE.md or user CLAUDE.md); retire_or_merge -> "
             f"ask which: retire (move the folder to {retired}/, nothing is deleted) or merge into which skill, and do only that. "
+            "ORDER AND WARNINGS: list the proposals that catch their failure first. Do not recommend a proposal marked as also flagging "
+            "a good case (or a good case from another session): such rules make the assistant tiptoe around normal work and usually get "
+            "deleted within a week; say so in its description. A 'caught' mark with 'echo risk' means the rule may only repeat its own "
+            "chat: say so. MECHANICAL ones (a check a program can decide) were not judged by a model: offer to install the check as a "
+            "hook in the user's settings instead of a CLAUDE.md line, and only after the user picks it, run it here on the files of its "
+            "case: it must flag the failure and pass the good case before you save it. "
             "CODE CHECKS: if a picked draft contains a script, regex or test (code_check true, or code in the draft), it was NEVER "
             "executed by the harvest: before saving, run it yourself here on the real file(s) of its case ('case' -> 'artifacts'): "
             "it must flag the failure and pass the good case; show the result and save it only if it behaves, otherwise say so and "

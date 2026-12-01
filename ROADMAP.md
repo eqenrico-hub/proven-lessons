@@ -24,5 +24,8 @@ Not planned: a new shared catalog of rules and skills. Those already exist and d
 
 ## Known limits of the blind check
 
+- The cross-session control is only as good as the pool: with few sessions there is no foreign good case, and the label says so. The echo check is a token heuristic, so it misses a paraphrase and can flag a rule that legitimately names a file.
+- Whether a rule is mechanical is the harvest model's call (plus a check that the draft carries code). A wrong tag sends a judgment rule to the hook path; Claude still tests it in the chat before saving.
+- Not done yet: rules that came from a failure that happened exactly once should expire or need a second occurrence (the ledger already counts recurrences, so the data is there).
 - A verdict is one model's reading of one or two cases. "The rule applies here" is not the same as "the rule would have prevented it": a failure can come from a tool error or a long context, not from a missing instruction.
 - Whether saved rules stop repeats is measured only by the ledger, and the ledger needs weeks of data.

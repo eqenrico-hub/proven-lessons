@@ -8,15 +8,21 @@ quoted (head only). Cases are labelled neutrally (R1-A / R1-B, order decided by 
 one is the failure.
   caught    = the failure is flagged and the good case is not (or there is no good case: negative_tested = false)
   missed    = the failure is not flagged
-  overfires = both are flagged
+  overfires = the good case is flagged too, or a good case from ANOTHER session is (the cross-session control)
+  mechanical= the rule is a check a hook can run (forbidden import, path outside the repo): no model call, it is offered as
+              a hook and Claude runs it on the failure and the good case in the chat before saving
   n/a       = proposal without a failure (a preference, a method that worked)
+Controls against a rule that only echoes its own chat: (1) the hardest good case from another session (most similar
+wording, from the local pool good_cases.json) is judged blind as a third case; (2) a token-overlap check between the rule
+and its failure text marks "echo risk" (a warning, it never changes the status). Over-flagging is reported on its own
+because those rules get deleted within a week.
 A missed/overfiring rule gets ONE automatic rewrite (written by the checker from its own reason, in the same call), then ONE
 re-verify call for all rewritten rules together (fresh context again). If it still fails, the proposal keeps its original
 draft and the "misses" label. Total: 1 call per harvest run, +1 only when something was rewritten.
 
 Nothing here EXECUTES proposed code: scripts / regex / tests in a draft stay text (you pick, then Claude tests them in the
 chat). The only processes started are ffmpeg / ffprobe / sips on files the session itself cited."""
-import base64, hashlib, os, pathlib, shutil, subprocess, sys, tempfile
+import base64, hashlib, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C
 
@@ -24,7 +30,7 @@ IMG_PX, MAX_IMG_PER_CASE, MAX_IMG_PER_CALL, TEXT_ART_CHARS, FAIL_CHARS = 768, 3,
 IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".heic", ".tif", ".tiff", ".bmp"}
 VID_EXT = {".mp4", ".mov", ".webm", ".m4v", ".mkv"}
 TXT_EXT = {".json", ".log", ".txt", ".md", ".html", ".csv", ".xml", ".yaml", ".yml"}
-MARK_KEY = {"caught": "mark_caught", "missed": "mark_missed", "overfires": "mark_overfires", "n/a": "mark_na", "error": "mark_error"}
+MARK_KEY = {"mechanical": "mark_mechanical", "caught": "mark_caught", "missed": "mark_missed", "overfires": "mark_overfires", "n/a": "mark_na", "error": "mark_error"}
 
 VERIFY = """You are an independent checker of rules written for an AI coding assistant. You did not write these rules.
 For each RULE below you get one or two CASES taken from real work sessions: a short text and sometimes images (video frames,
@@ -50,12 +56,70 @@ The new text must stay general (it must work on future cases of the same kind: n
 these cases), measurable when possible, in the rule's language. For every other rule: "rewrite": null.
 """
 
-def outcome(pos, neg):
-    """(result on the failure, result on the good case or None) -> status. A result is {"flags": bool, ...} or None."""
+def outcome(pos, neg, xneg=None):
+    """(result on the failure, on the good case or None, on a good case from another session or None) -> status.
+    A result is {"flags": bool, ...} or None."""
     if pos is None: return "error"
     if not pos.get("flags"): return "missed"
     if neg is not None and neg.get("flags"): return "overfires"
+    if xneg is not None and xneg.get("flags"): return "overfires"
     return "caught"
+
+STOP = set("""about above after again against also because before being below between both could does doing down during each
+from further have having here into just more most once only other over same should some such than that their them then there
+these they this those through under until very were what when where which while with would your must never always rule""".split())
+
+def _words(text):
+    return {w for w in re.findall(r"[a-z][a-z'-]{4,}", (text or "").lower()) if w not in STOP}
+
+def _specific(text):
+    """Tokens that only belong to one concrete case: paths, file names, identifiers, numbers with a unit."""
+    out = set()
+    for w in re.findall(r"[\w][\w./\\-]*[./_\\][\w./\\-]*|\b\d+(?:\.\d+)?\s?(?:px|ms|s|%|mb|kb|gb)\b", (text or "").lower()):
+        if len(w) >= 4: out.add(w.strip(".,;:"))
+    return out
+
+def echo_check(rule, case_text):
+    """Deterministic, no model: does the rule mostly repeat the chat it came from? -> {"risk": bool, "shared": [...], "overlap": f}"""
+    rw, cw = _words(rule), _words(case_text)
+    shared_specific = sorted(t for t in _specific(rule) if t in (case_text or "").lower())
+    overlap = round(len(rw & cw) / len(rw), 2) if rw else 0.0
+    return {"risk": bool(shared_specific) or overlap >= 0.6, "shared": shared_specific[:5], "overlap": overlap}
+
+POOL_MAX, POOL_TEXT = 200, 600
+
+def pool_file(): return C.HOME / "good_cases.json"
+
+def pool_add(sid, proposals, cwd=""):
+    """Remember the good cases (text only) of this session, so rules of OTHER sessions can be tested against them."""
+    pool = C.load(pool_file(), []) or []
+    have = {(e.get("sid"), e.get("text")) for e in pool}
+    for p in proposals:
+        neg = ((p.get("case") or {}).get("negative") or {})
+        txt = (neg.get("text") or "").strip()[:POOL_TEXT]
+        if txt and (sid, txt) not in have: pool.append({"sid": sid, "cwd": cwd, "text": txt, "ts": time.time()}); have.add((sid, txt))
+    C.save(pool_file(), pool[-POOL_MAX:])
+
+def pool_pick(sid, rule, failure, cwd=""):
+    """The HARDEST good case from another session: the one whose wording is closest to the rule and its failure (a good case
+    from an unrelated domain would pass any rule). Returns [] when the pool has nothing from another session."""
+    want = _words(rule) | _words(failure)
+    best = None
+    for e in C.load(pool_file(), []) or []:
+        if e.get("sid") == sid or not (e.get("text") or "").strip(): continue
+        w = _words(e["text"]); sim = len(want & w) / (len(want | w) or 1)
+        if best is None or sim > best[0]: best = (sim, e)
+    return [{"text": best[1]["text"], "sid": best[1].get("sid")}] if best else []
+
+def tally(proposals):
+    """Counts per status and the false-positive rate (over-flags among rules that had a good case). Over-flags are reported
+    apart from misses: a miss shows up the next time it happens, an over-flagging rule makes the agent tiptoe and gets deleted."""
+    c = {}
+    for p in proposals:
+        st = (p.get("proof") or {}).get("status") or "n/a"; c[st] = c.get(st, 0) + 1
+    judged = c.get("caught", 0) + c.get("missed", 0) + c.get("overfires", 0)
+    c["fp_rate"] = round(c.get("overfires", 0) / judged, 2) if judged else 0.0
+    return c
 
 def _run(cmd, timeout=120):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -147,7 +211,13 @@ def rule_text(p):
     """What is tested: the draft, or for a recurrence the saved rule + the strengthening draft."""
     return ((p.get("proof_base") or "").strip() + "\n\n" + (p.get("draft") or "").strip()).strip()
 
+def mechanical(p):
+    """Tagged mechanical by the harvest AND carrying a concrete check in its draft (else it stays a judgment rule)."""
+    d = p.get("draft") or ""
+    return p.get("check_kind") == "mechanical" and bool(p.get("code_check") or "```" in d)
+
 def testable(p):
+    if mechanical(p): return False
     c = p.get("case")
     if not isinstance(c, dict): return False
     return bool((c.get("failure") or "").strip()) and bool((p.get("draft") or "").strip())
@@ -166,10 +236,12 @@ def build(props, workdir, rewrite=True, language=None, send_images=True):
         neg = case.get("negative") or None
         if neg and ((neg.get("text") or "").strip() or neg.get("artifacts")):
             cases["neg"] = {"text": (neg.get("text") or "")[:FAIL_CHARS], "artifacts": neg.get("artifacts") or []}
-        order = [x for x in _order(p) if x in cases]
+        for fx in (case.get("foreign") or [])[:1]:
+            if (fx.get("text") or "").strip(): cases["xneg"] = {"text": fx["text"][:FAIL_CHARS], "artifacts": []}
+        order = [x for x in _order(p) if x in cases] + (["xneg"] if "xneg" in cases else [])
         key[rid] = {"pid": p["id"]}
         seg = [f"=== {rid} ===", "RULE:", rule_text(p)]
-        for letter, which in zip("AB", order):
+        for letter, which in zip("ABC", order):
             key[rid][f"{rid}-{letter}"] = which
             ids, texts = media.case(cases[which]["artifacts"])
             seg += [f"CASE {rid}-{letter}:", cases[which]["text"] or "(no text: see the images)"]
@@ -188,7 +260,8 @@ def read_answer(ans, key):
     for rid, k in key.items():
         r = by_rule.get(rid) or {}
         got = {c.get("case"): c for c in r.get("cases", []) if isinstance(c, dict)}
-        res = {"pos": None, "neg": None, "has_neg": "neg" in k.values(), "rewrite": r.get("rewrite") or None}
+        res = {"pos": None, "neg": None, "xneg": None, "has_neg": "neg" in k.values(), "has_xneg": "xneg" in k.values(),
+               "rewrite": r.get("rewrite") or None}
         for label, which in k.items():
             if label == "pid": continue
             res[which] = got.get(label)
@@ -205,14 +278,18 @@ def _summary(r):
     def one(x):
         if not x: return None
         return {k: x.get(k) for k in ("flags", "shows_defect", "rule_line", "reason")}
-    return {"positive": one(r["pos"]), "negative": one(r["neg"]), "negative_tested": r["has_neg"]}
+    return {"positive": one(r["pos"]), "negative": one(r["neg"]), "negative_tested": r["has_neg"],
+            "foreign": one(r.get("xneg")), "cross_tested": bool(r.get("has_xneg"))}
+
+def _status(r):
+    return outcome(r["pos"], r["neg"] if r["has_neg"] else None, r.get("xneg") if r.get("has_xneg") else None)
 
 def verify_all(proposals, ask, workdir=None, rewrite=True, language=None, send_images=True):
     """Fills p["proof"] for every proposal (in place). ask(content_blocks, what) -> parsed JSON (one headless call).
     Returns {"calls": n, "tested": n, "statuses": {pid: status}, "dropped_images": n}."""
     tests = [p for p in proposals if testable(p)]
     for p in proposals:
-        if p not in tests: p["proof"] = {"status": "n/a"}
+        if p not in tests: p["proof"] = {"status": "mechanical" if mechanical(p) else "n/a"}
     info = {"calls": 0, "tested": len(tests), "statuses": {}, "dropped_images": 0}
     if not tests: return info
     own_dir = workdir is None
@@ -225,8 +302,10 @@ def verify_all(proposals, ask, workdir=None, rewrite=True, language=None, send_i
         redo = []
         for p in tests:
             r = res.get(p["id"]) or {"pos": None, "neg": None, "has_neg": False, "rewrite": None}
-            st = outcome(r["pos"], r["neg"] if r["has_neg"] else None)
-            p["proof"] = {"status": st, **_summary(r), "all_images_attached": media.dropped == 0}
+            st = _status(r)
+            p["proof"] = {"status": st, **_summary(r), "all_images_attached": media.dropped == 0,
+                          "echo": echo_check(p.get("draft"), (p["case"] or {}).get("failure"))}
+            if r.get("xneg") and r["xneg"].get("flags") and st == "overfires": p["proof"]["foreign_overfire"] = True
             if st in ("missed", "overfires") and rewrite and r.get("rewrite") and (r["rewrite"].get("new") or "").strip():
                 p["proof"]["rewrite"] = r["rewrite"]
                 redo.append(p)
@@ -244,9 +323,10 @@ def verify_all(proposals, ask, workdir=None, rewrite=True, language=None, send_i
                 return info
             for p, t in zip(redo, trial):
                 r = res2.get(p["id"]) or {"pos": None, "neg": None, "has_neg": False}
-                st2 = outcome(r["pos"], r["neg"] if r["has_neg"] else None)
+                st2 = _status(r)
                 first = {k: v for k, v in p["proof"].items() if k != "rewrite"}
-                p["proof"] = {"status": st2, **_summary(r), "rewritten": True, "rewrite": p["proof"]["rewrite"], "first_pass": first}
+                p["proof"] = {"status": st2, **_summary(r), "rewritten": True, "rewrite": p["proof"]["rewrite"], "first_pass": first,
+                              "echo": echo_check(t["draft"], (p["case"] or {}).get("failure"))}
                 if st2 == "caught":
                     p["draft_original"], p["draft"] = p["draft"], t["draft"]
                 else:
@@ -269,5 +349,8 @@ def label(p):
     if st == "caught" and pr.get("rewritten"):
         s += C.t("after_rewrite", first=mark((pr.get("first_pass") or {}).get("status")))
     if st == "caught" and not pr.get("negative_tested", True): s += C.t("no_negative")
+    if st == "caught" and pr.get("cross_tested") is False and pr.get("negative_tested"): s += C.t("no_cross")
+    if st == "caught" and (pr.get("echo") or {}).get("risk"): s += C.t("echo_risk")
+    if st == "overfires" and pr.get("foreign_overfire"): s += C.t("foreign_overfire")
     if pr.get("rewrite_also_failed"): s += C.t("rewrite_failed")
     return s

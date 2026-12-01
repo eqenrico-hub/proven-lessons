@@ -13,6 +13,7 @@ The excerpt, the failures and the cited images go only to **your own `claude -p`
 Everything is in one folder, `~/.claude/proven-lessons/`:
 - `proposals/`: the proposals and the failure excerpts they came from (this is the folder with the most personal text).
 - `ledger`, `state/` and the usage index: which rules you saved and when, and how often they were used.
+- `good_cases.json`: up to 200 short texts (600 characters each) of "good cases" from your sessions, used to test new rules against a case from another session. Local only; delete the file to clear it.
 - `logs/`: timestamps, session ids, error messages and token counts. No transcript text is written on purpose; error messages are cut to a few hundred characters.
 - the effectiveness report.
 

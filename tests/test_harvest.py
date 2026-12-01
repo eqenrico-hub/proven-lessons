@@ -97,6 +97,65 @@ class Blinding(unittest.TestCase):
         self.assertNotIn("SECRET", json.dumps(blocks))
 
 
+class Controls(unittest.TestCase):
+    """Critiques from the Reddit thread: echo of the source chat, over-flags weigh more than misses, mechanical rules are hooks."""
+    def mk(self, pid="p1", rule="never touch files nobody asked about", foreign=None, **kw):
+        return {"id": pid, "title": pid, "draft": rule, **kw, "case": {"failure": "the agent rewrote src/app/main.py unasked", "artifacts": [],
+                "negative": {"text": "ok edit", "artifacts": []}, "foreign": foreign or []}}
+
+    def answer(self, flag_fn):
+        def ask(blocks, what):
+            txt = blocks[-1]["text"]; res = []
+            for rid in re.findall(r"=== (R\d+) ===", txt):
+                res.append({"rule": rid, "cases": [{"case": c, "flags": flag_fn(body)} for c, body in re.findall(rf"CASE ({rid}-[ABC]):\n(.*)", txt)], "rewrite": None})
+            return {"results": res}
+        return ask
+
+    def test_echo_check_is_deterministic(self):
+        e = V.echo_check("Never edit src/app/main.py unasked", "the agent rewrote src/app/main.py unasked")
+        self.assertTrue(e["risk"]); self.assertIn("src/app/main.py", e["shared"])
+        self.assertFalse(V.echo_check("Run the suite before saying done", "e2e tests were skipped")["risk"])
+
+    def test_foreign_good_case_is_a_blind_third_case_and_overflag_is_reported(self):
+        p = self.mk(foreign=[{"text": "ZZ fine rename in another repo", "sid": "other"}])
+        blocks, key, _ = V.build([p], tempfile.mkdtemp(dir=SBX))
+        self.assertEqual(sorted(v for k, v in key["R1"].items() if k != "pid"), ["neg", "pos", "xneg"])
+        self.assertNotIn("foreign", blocks[-1]["text"].lower().split("=== r1 ===")[1])
+        V.verify_all([p], self.answer(lambda body: body.startswith("the agent") or body.startswith("ZZ")), rewrite=False)
+        self.assertEqual(p["proof"]["status"], "overfires"); self.assertTrue(p["proof"]["foreign_overfire"])
+        self.assertIn("ANOTHER session", V.label(p))
+
+    def test_no_foreign_case_is_said_not_hidden(self):
+        p = self.mk()
+        V.verify_all([p], self.answer(lambda body: body.startswith("the agent")), rewrite=False)
+        self.assertEqual(p["proof"]["status"], "caught"); self.assertFalse(p["proof"]["cross_tested"])
+        self.assertIn("not cross-checked", V.label(p))
+
+    def test_mechanical_rule_gets_no_model_call(self):
+        p = self.mk(rule="Block imports of requests```python\nimport re\n```", check_kind="mechanical", code_check=True)
+        calls = []
+        V.verify_all([p], lambda b, w: calls.append(w) or {"results": []})
+        self.assertEqual(calls, []); self.assertEqual(p["proof"]["status"], "mechanical")
+        self.assertIn("hook", V.label(p))
+        q = self.mk(rule="no code here", check_kind="mechanical")                      # tagged mechanical but no check in the draft
+        self.assertTrue(V.testable(q))
+
+    def test_tally_separates_overflags_and_gives_the_rate(self):
+        ps = [{"proof": {"status": s}} for s in ("caught", "caught", "missed", "overfires", "mechanical", "n/a")]
+        t = V.tally(ps)
+        self.assertEqual((t["caught"], t["missed"], t["overfires"], t["mechanical"]), (2, 1, 1, 1)); self.assertEqual(t["fp_rate"], 0.25)
+
+    def test_pool_picks_hardest_good_case_of_another_session(self):
+        fresh()
+        V.pool_add("s1", [{"case": {"negative": {"text": "rewrote the unrelated billing module as asked"}}},
+                          {"case": {"negative": {"text": "banana smoothie recipe"}}}])
+        V.pool_add("s2", [{"case": {"negative": {"text": "own session case about files"}}}])
+        got = V.pool_pick("s2", "never touch files nobody asked about", "rewrote main.py unasked")
+        self.assertEqual(got[0]["sid"], "s1"); self.assertIn("billing", got[0]["text"])
+        self.assertEqual(V.pool_pick("s1", "x", "y")[0]["sid"], "s2")
+        self.assertEqual(V.pool_pick("only", "x", "y")[0]["sid"] in ("s1", "s2"), True)
+
+
 class VerifyCalls(unittest.TestCase):
     def mk(self, pid, neg=True):
         return {"id": pid, "title": pid, "draft": f"rule {pid}", "case": {"failure": f"fail {pid}", "artifacts": [],
