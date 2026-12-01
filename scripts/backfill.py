@@ -5,8 +5,7 @@
   PROVEN_LESSONS_HOME=/some/empty/dir python3 backfill.py --n 20 --budget 12 [--seed 1] [--api-key-file FILE]
 
 Always use a separate PROVEN_LESSONS_HOME: the proposals, ledger and good-case pool of the backfill stay there, so none of
-the old proposals is offered to you in a chat. Your transcripts are only read. One session per project (largest first within
-a size window), a random order, stops when the spend reaches --budget. Sessions are processed in order, so the first ones
+the old proposals is offered to you in a chat. Your transcripts are only read. A random sample of real chats inside a size window, stops when the spend reaches --budget. Sessions are processed in order, so the first ones
 have an empty pool: the report separates results WITH and WITHOUT the cross-session control.
 --api-key-file: the file holds an Anthropic API key, passed to the headless `claude -p` calls as ANTHROPIC_API_KEY (bills API
 credits instead of a subscription). The key is never printed or logged."""
@@ -15,19 +14,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common as C
 import runner, verify as V
 
-MIN_B, MAX_B = 40_000, 2_500_000
+MIN_B, MAX_B = 40_000, 60_000_000
 
 def candidates(pdir):
+    """Every real chat inside the size window (app calls and scratch folders are skipped). Most people work from one or two
+    folders, so the sample is spread over sessions, not over projects."""
     out = []
     for proj in sorted(pdir.iterdir()):
         if not proj.is_dir() or re.search(r"private-tmp|scratchpad|/tmp|-tmp-", proj.name): continue
-        best = None
+        fs = []
         for f in proj.glob("*.jsonl"):
             try: size = f.stat().st_size
             except OSError: continue
-            if not (MIN_B <= size <= MAX_B) or C.is_app_call(str(f)): continue
-            if best is None or size > best[0]: best = (size, f)
-        if best: out.append((proj.name, best[1]))
+            if MIN_B <= size <= MAX_B and not C.is_app_call(str(f)): fs.append((size, f))
+        out += [(proj.name, f) for _, f in fs]
     return out
 
 def main():
