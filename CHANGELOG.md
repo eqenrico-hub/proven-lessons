@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Answers to the critiques on the first public thread.
+Answers to the critiques on the first public thread. Thanks to u/danlee824 on r/ClaudeAI, whose review pointed at all three: the shared surface between a failure and its good case, over-flags costing more than misses, and mechanical checks belonging in hooks, not in a model call.
 
 - **Cross-session control.** The checker now also sees, as a blind third case, the hardest good case (closest wording) from a *different* session, taken from a local pool (`good_cases.json`, text only, last 200). If the rule flags it, the rule is "also flags a good case". When the pool has nothing from another session yet, the label says "not cross-checked" instead of passing silently.
 - **Echo check.** A deterministic token-overlap check (no model) marks rules that repeat file names, identifiers or most of the words of the chat they came from: "echo risk". It is a warning, it never changes the status.
