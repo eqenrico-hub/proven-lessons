@@ -223,10 +223,11 @@ Rules:
 - "signature": one canonical sentence naming the CLASS of failure the proposal prevents, general, no project names
   (e.g. "a task is reported done before the test suite was run"), and "keywords": 3-5 words. "" / [] when it prevents
   no failure.
-- CHECK KIND. For each proposal set "check_kind": "mechanical" when a program can decide it from the tool call or file alone
-  (a forbidden import, a path outside the repo, a command that must not run, "run the tests before saying done" as a hook)
-  AND the draft contains that check as text; "judgment" for anything that needs reading meaning ("do not restructure files
-  nobody asked about", tone, scope). When unsure, "judgment".
+- CHECK KIND. "mechanical" ONLY when a program (a hook on ONE tool call, or a script on ONE file) can decide it without
+  knowing the user's intent: a forbidden import, a path outside the repo, a command or flag that must not run, a file that must
+  start with certain bytes, a string that must appear in a brief. The draft must contain that check as text. Everything else is
+  "judgment": procedures and workflows (re-check X after every round, measure Y when the user picks an option), rules about what
+  the assistant says or in which order, scope and tone ("do not restructure files nobody asked about"). When unsure, "judgment".
 - CODE CHECKS (scripts, regex, tests) may be proposed, as TEXT inside the draft only: they are never executed
   automatically; set "code_check": true on such proposals.
 - RECURRENCES. SAVED RULES lists rules the user already saved, each with the failure class it should prevent. If a failure
@@ -277,7 +278,7 @@ def _model_for(sid):
     cfg = C.config()
     return cfg.get("model") or ((C.load(C.STATE / f"{sid}.json", {}) or {}).get("model") if sid else "") or ""
 
-def ask_claude(content, what="harvest", sid=""):
+def ask_claude(content, what="harvest", sid="", _retry=True):
     """One headless call. content = prompt text, or a list of content blocks (text + base64 images). Returns the JSON object
     in the answer; records tokens/cost in CALLS and logs/tokens.jsonl."""
     blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content
@@ -316,8 +317,13 @@ def ask_claude(content, what="harvest", sid=""):
         os.makedirs(rec_dir, exist_ok=True)
         C.save(pathlib.Path(rec_dir) / f"{len(CALLS):02d}-{what}.json", {"what": what, "answer": text, "usage": rec})
     m = re.search(r"\{.*\}", text, re.S)
-    if not m: raise RuntimeError("no JSON in answer: " + text[:300])
-    return json.loads(m.group(0))
+    try:
+        if not m: raise ValueError("no JSON in answer: " + text[:300])
+        return json.loads(m.group(0))
+    except ValueError as e:                                     # a malformed answer (a missing comma): ask once more before failing
+        if not _retry: raise RuntimeError(f"bad JSON from {what}: {e}"[:400])
+        C.log(f"ask_claude: {what} answered malformed JSON, retrying once: {e}"[:300])
+        return ask_claude(content, what, sid, _retry=False)
 
 def _refs(refs, arts):
     """[{"id": "A3", "t": 2.0}] -> [{"path", "t"}], only ids of the offered ARTIFACTS list (a path the model invents is dropped)."""

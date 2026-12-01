@@ -115,6 +115,8 @@ class Controls(unittest.TestCase):
         e = V.echo_check("Never edit src/app/main.py unasked", "the agent rewrote src/app/main.py unasked")
         self.assertTrue(e["risk"]); self.assertIn("src/app/main.py", e["shared"])
         self.assertFalse(V.echo_check("Run the suite before saying done", "e2e tests were skipped")["risk"])
+        self.assertFalse(V.echo_check("Stop a job that grows past 4 gb. Check the chat.", "the job reached 4 gb in the chat.")["risk"])   # one number, a plain word before a full stop
+        self.assertTrue(V.echo_check("Cap at 400 mb or 5 gb", "it reached 400 mb and 5 gb")["risk"])                                      # two copied numbers
 
     def test_foreign_good_case_is_a_blind_third_case_and_overflag_is_reported(self):
         p = self.mk(foreign=[{"text": "ZZ fine rename in another repo", "sid": "other"}])
@@ -154,6 +156,21 @@ class Controls(unittest.TestCase):
         self.assertEqual(got[0]["sid"], "s1"); self.assertIn("billing", got[0]["text"])
         self.assertEqual(V.pool_pick("s1", "x", "y")[0]["sid"], "s2")
         self.assertEqual(V.pool_pick("only", "x", "y")[0]["sid"] in ("s1", "s2"), True)
+
+
+class MalformedJson(unittest.TestCase):
+    def test_one_retry_then_a_clear_error(self):
+        outs = iter(['{"a": 1 "b": 2}', '{"a": 1}'])
+        def fake(cmd, **kw):
+            res = {"type": "result", "is_error": False, "result": next(outs), "usage": {"input_tokens": 1, "output_tokens": 1}, "total_cost_usd": 0}
+            return subprocess.CompletedProcess(cmd, 0, json.dumps(res) + "\n", "")
+        real = runner.subprocess.run; runner.subprocess.run = fake
+        try:
+            self.assertEqual(runner.ask_claude("x", "harvest", "s"), {"a": 1})                 # first malformed, second good
+            outs = iter(['{"a": 1 "b": 2}', '{"a": 1 "b": 2}'])
+            with self.assertRaisesRegex(RuntimeError, "bad JSON from harvest"): runner.ask_claude("x", "harvest", "s")
+        finally:
+            runner.subprocess.run = real
 
 
 class VerifyCalls(unittest.TestCase):

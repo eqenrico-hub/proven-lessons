@@ -75,7 +75,7 @@ def _words(text):
 def _specific(text):
     """Tokens that only belong to one concrete case: paths, file names, identifiers, numbers with a unit."""
     out = set()
-    for w in re.findall(r"[\w][\w./\\-]*[./_\\][\w./\\-]*|\b\d+(?:\.\d+)?\s?(?:px|ms|s|%|mb|kb|gb)\b", (text or "").lower()):
+    for w in re.findall(r"\w[\w-]*(?:[./_\\][\w-]+)+|\b\d+(?:\.\d+)?\s?(?:px|ms|s|%|mb|kb|gb)\b", (text or "").lower()):
         if len(w) >= 4: out.add(w.strip(".,;:"))
     return out
 
@@ -84,7 +84,8 @@ def echo_check(rule, case_text):
     rw, cw = _words(rule), _words(case_text)
     shared_specific = sorted(t for t in _specific(rule) if t in (case_text or "").lower())
     overlap = round(len(rw & cw) / len(rw), 2) if rw else 0.0
-    return {"risk": bool(shared_specific) or overlap >= 0.6, "shared": shared_specific[:5], "overlap": overlap}
+    strong = [t for t in shared_specific if "/" in t or re.search(r"\.[a-z]{2,4}$", t)]          # a path or a file name copied from the failure
+    return {"risk": bool(strong) or len(shared_specific) >= 2 or overlap >= 0.5, "shared": shared_specific[:5], "overlap": overlap}
 
 POOL_MAX, POOL_TEXT = 200, 600
 
