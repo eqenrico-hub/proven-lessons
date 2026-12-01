@@ -26,6 +26,8 @@ Not planned: a new shared catalog of rules and skills. Those already exist and d
 
 - The cross-session control is only as good as the pool: with few sessions there is no foreign good case, and the label says so. The echo check is a token heuristic, so it misses a paraphrase and can flag a rule that legitimately names a file.
 - Whether a rule is mechanical is the harvest model's call (plus a check that the draft carries code). A wrong tag sends a judgment rule to the hook path; Claude still tests it in the chat before saving.
+- Measured on 19 of your own old sessions (backfill, $5.83): of 37 rules judged by the model, 34 caught their failure, 2 missed, 1 flagged its own good case, none flagged a good case from another session. 16 of 60 proposals were tagged mechanical and skipped the model. `scripts/canary.py` shows the cross-session control can fire (an over-broad rule is flagged, a precise one is not), so zero is a result, not a dead check. A hand check of 6 mechanical tags found 3 right, 2 borderline, 1 wrong, so the harvest prompt now defines "mechanical" more strictly.
+- The echo warning flags a rule that copies a path or file name from its failure, or two of its numbers, or half of its words (1 of 37 on that backfill).
 - Not done yet: rules that came from a failure that happened exactly once should expire or need a second occurrence (the ledger already counts recurrences, so the data is there).
 - A verdict is one model's reading of one or two cases. "The rule applies here" is not the same as "the rule would have prevented it": a failure can come from a tool error or a long context, not from a missing instruction.
 - Whether saved rules stop repeats is measured only by the ledger, and the ledger needs weeks of data.
